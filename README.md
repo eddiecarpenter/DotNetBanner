@@ -66,7 +66,7 @@ Or in your `.csproj`:
 
 ```xml
 <ItemGroup>
-    <PackageReference Include="DotNetBanner" Version="1.0.0" />
+    <PackageReference Include="DotNetBanner" Version="1.0.2" />
 </ItemGroup>
 ```
 
@@ -362,6 +362,14 @@ Unknown font 'dooom'. Did you mean 'doom'?
 Banners are drawn by a small, self-contained FIGlet renderer — an implementation of the public FIGfont v2
 standard. It carries **no third-party rendering dependency**, and it never reaches your application: it runs inside the
 compiler and only the resulting string is emitted.
+
+## Changelog
+
+**1.0.2**: Banner.dll no longer embeds the repository URL (or the package author, or the local
+build path), so nothing that identifies the build machine reaches your build output. Rendering
+is unchanged.
+
+**1.0.0**: First release.
 
 ## Licence
 
