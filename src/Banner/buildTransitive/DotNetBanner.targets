@@ -1,0 +1,23 @@
+<Project>
+
+    <!--
+      Carries BannerText and BannerColor to the source generator escaped.
+      A CompilerVisibleProperty reaches the generator through the .editorconfig file MSBuild generates
+      (GeneratedMSBuildEditorConfig.editorconfig), and Roslyn reads that file by .editorconfig rules: a '#'
+      or ';' starts a comment, even in the middle of a value. Unescaped, "{#ff8800}Dot" arrives as "{" and
+      BannerColor "#33ccff" as nothing. So '\', '#' and ';' are escaped here as \\, \x23 and \x3b, and the
+      generator decodes them (BannerSettingEncoding).
+      A .targets file, not the .props one: NuGet imports .props before the project's own properties and
+      .targets after them, and these must see the values the project sets.
+    -->
+    <PropertyGroup>
+        <_DotNetBannerTextEscaped>$(BannerText.Replace('\', '\\').Replace('#', '\x23').Replace(';', '\x3b'))</_DotNetBannerTextEscaped>
+        <_DotNetBannerColorEscaped>$(BannerColor.Replace('\', '\\').Replace('#', '\x23').Replace(';', '\x3b'))</_DotNetBannerColorEscaped>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <CompilerVisibleProperty Include="_DotNetBannerTextEscaped" />
+        <CompilerVisibleProperty Include="_DotNetBannerColorEscaped" />
+    </ItemGroup>
+
+</Project>

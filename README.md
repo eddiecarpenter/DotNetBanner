@@ -66,7 +66,7 @@ Or in your `.csproj`:
 
 ```xml
 <ItemGroup>
-    <PackageReference Include="DotNetBanner" Version="1.0.2" />
+    <PackageReference Include="DotNetBanner" Version="1.0.3" />
 </ItemGroup>
 ```
 
@@ -364,6 +364,11 @@ standard. It carries **no third-party rendering dependency**, and it never reach
 compiler and only the resulting string is emitted.
 
 ## Changelog
+
+**1.0.3**: Hex colours set in `BannerText` or `BannerColor` work. A `#` (or `;`) in either was
+taken as a comment by the compiler on its way to the generator, so `{#ff8800}Dot` rendered as `{`
+and a hex `BannerColor` was ignored, both without a diagnostic. The values now reach the generator
+as written.
 
 **1.0.2**: Banner.dll no longer embeds the repository URL (or the package author, or the local
 build path), so nothing that identifies the build machine reaches your build output. Rendering
