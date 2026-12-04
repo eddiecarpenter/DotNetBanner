@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Banner.Generator;
 
@@ -11,9 +12,12 @@ public class BannerGenerator : IIncrementalGenerator
         IncrementalValueProvider<BannerOptions> options =
             context.AnalyzerConfigOptionsProvider.Select(static (provider, _) =>
             {
-                provider.GlobalOptions.TryGetValue("build_property.BannerText", out var text);
+                // BannerText and BannerColor come escaped from buildTransitive/DotNetBanner.targets, so a '#' or ';'
+                // in them survives the .editorconfig the compiler reads them from (BannerSettingEncoding). The plain
+                // properties are the fallback where the targets file is not imported.
+                var text = Setting(provider.GlobalOptions, "BannerText", "_DotNetBannerTextEscaped");
                 provider.GlobalOptions.TryGetValue("build_property.BannerFont", out var font);
-                provider.GlobalOptions.TryGetValue("build_property.BannerColor", out var fontColor);
+                var fontColor = Setting(provider.GlobalOptions, "BannerColor", "_DotNetBannerColorEscaped");
                 provider.GlobalOptions.TryGetValue("build_property.BannerAlignment", out var alignment);
                 provider.GlobalOptions.TryGetValue("build_property.BannerLineSpacing", out var lineSpacing);
                 provider.GlobalOptions.TryGetValue("build_property.BannerPoweredBy", out var poweredBy);
@@ -82,5 +86,17 @@ public class BannerGenerator : IIncrementalGenerator
                                                }
                                                """);
         });
+    }
+
+    /// <summary>A setting's escaped copy, decoded, when the targets file supplied one; else the plain property.</summary>
+    private static string? Setting(AnalyzerConfigOptions options, string name, string escapedName)
+    {
+        if (options.TryGetValue("build_property." + escapedName, out var escaped) && !string.IsNullOrEmpty(escaped))
+        {
+            return BannerSettingEncoding.Decode(escaped);
+        }
+
+        options.TryGetValue("build_property." + name, out var plain);
+        return plain;
     }
 }

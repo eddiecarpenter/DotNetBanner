@@ -41,6 +41,7 @@ for path in "lib/net10.0/Banner.dll" \
             "lib/net10.0/Banner.xml" \
             "analyzers/dotnet/cs/Banner.Generator.dll" \
             "buildTransitive/DotNetBanner.props" \
+            "buildTransitive/DotNetBanner.targets" \
             "README.md"; do
     grep -qF "$path" <<<"$LAYOUT" \
         && pass "$path" || fail "$path missing from DotNetBanner.nupkg"
@@ -112,6 +113,29 @@ BAD="$(dotnet build "$CONSUMER" -p:BannerFont=dooom --nologo -v:q 2>&1 || true)"
 
 grep -q "BAN001" <<<"$BAD" && pass "BAN001 on an unknown font" || fail "no BAN001: $BAD"
 grep -q "doom"   <<<"$BAD" && pass "suggests the nearest font"  || fail "no suggestion"
+
+# ---------------------------------------------------------------- hex colours
+
+echo
+echo "Hex colours"
+
+# A '#' (or ';') in an MSBuild property is a comment in the .editorconfig the compiler hands the
+# generator; buildTransitive/DotNetBanner.targets escapes them. Without it "{#ff8800}Hex" reaches the
+# generator as "{" and BannerColor "#33ccff" as nothing -- with no diagnostic. The generated source holds
+# the coloured banner as a string literal, so the truecolor codes show there.
+generated() { find "$CONSUMER/obj" -name 'BannerText.g.cs' | head -1; }
+
+dotnet build "$CONSUMER" --nologo -v:q -p:EmitCompilerGeneratedFiles=true \
+    '-p:BannerText={#ff8800}Hex {#33ccff}Check' >/dev/null
+GEN="$(cat "$(generated)")"
+grep -qF '38;2;255;136;0m' <<<"$GEN" && grep -qF '38;2;51;204;255m' <<<"$GEN" \
+    && pass "hex colours in BannerText reach the generator" || fail "hex colours in BannerText lost"
+
+dotnet build "$CONSUMER" --nologo -v:q -p:EmitCompilerGeneratedFiles=true \
+    -p:BannerText=Hex '-p:BannerColor=#33ccff' >/dev/null
+GEN="$(cat "$(generated)")"
+grep -qF '38;2;51;204;255m' <<<"$GEN" \
+    && pass "a hex BannerColor reaches the generator" || fail "hex BannerColor lost"
 
 # ---------------------------------------------------------------- the tool
 
