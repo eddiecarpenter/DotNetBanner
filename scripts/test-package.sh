@@ -104,6 +104,37 @@ else
     pass "no escape codes when redirected"
 fi
 
+# ---------------------------------------------------------------- forcing colour
+
+echo
+echo "Forcing colour"
+
+# Output stays redirected throughout, as in a container whose stdout is a pipe. Built first and run
+# with --no-build, so only the program's own output is captured.
+dotnet build "$CONSUMER" --nologo -v:q >/dev/null
+OUT="$(FORCE_COLOR=1 dotnet run --project "$CONSUMER" --no-build 2>&1)"
+grep -q $'\x1b' <<<"$OUT" \
+    && pass "FORCE_COLOR=1 gives colour when redirected" || fail "FORCE_COLOR ignored: $OUT"
+
+OUT="$(FORCE_COLOR=0 dotnet run --project "$CONSUMER" --no-build 2>&1)"
+if grep -q $'\x1b' <<<"$OUT"; then
+    fail "FORCE_COLOR=0 forced colour"
+else
+    pass "FORCE_COLOR=0 does not force colour"
+fi
+
+dotnet build "$CONSUMER" --nologo -v:q -p:BannerForceColor=true >/dev/null
+OUT="$(dotnet run --project "$CONSUMER" --no-build 2>&1)"
+grep -q $'\x1b' <<<"$OUT" \
+    && pass "BannerForceColor gives colour when redirected" || fail "BannerForceColor ignored: $OUT"
+
+OUT="$(NO_COLOR=1 dotnet run --project "$CONSUMER" --no-build 2>&1)"
+if grep -q $'\x1b' <<<"$OUT"; then
+    fail "BannerForceColor beat NO_COLOR"
+else
+    pass "NO_COLOR beats BannerForceColor"
+fi
+
 # ---------------------------------------------------------------- diagnostics
 
 echo
@@ -155,6 +186,10 @@ FONTS="$("$BANNER" list-fonts | wc -l | tr -d " ")"
 PREVIEW="$("$BANNER" preview --font doom --text Hi)"
 grep -qF "Powered by .NET" <<<"$PREVIEW" \
     && pass "preview renders" || fail "preview produced nothing"
+
+PREVIEW="$(FORCE_COLOR=1 "$BANNER" preview --font doom --text Hi --color red)"
+grep -q $'\x1b' <<<"$PREVIEW" \
+    && pass "preview honours FORCE_COLOR" || fail "preview ignored FORCE_COLOR"
 
 "$BANNER" --help >/dev/null 2>&1 && pass "--help exits 0" || fail "--help exited non-zero"
 

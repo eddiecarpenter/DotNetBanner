@@ -22,6 +22,7 @@ public class BannerGenerator : IIncrementalGenerator
                 provider.GlobalOptions.TryGetValue("build_property.BannerLineSpacing", out var lineSpacing);
                 provider.GlobalOptions.TryGetValue("build_property.BannerPoweredBy", out var poweredBy);
                 provider.GlobalOptions.TryGetValue("build_property.BannerAutoPrint", out var autoPrint);
+                provider.GlobalOptions.TryGetValue("build_property.BannerForceColor", out var forceColor);
 
                 return new BannerOptions(
                     string.IsNullOrWhiteSpace(text) ? "Banner" : text!,
@@ -30,7 +31,8 @@ public class BannerGenerator : IIncrementalGenerator
                     string.IsNullOrWhiteSpace(alignment) ? "left" : alignment!,
                     LineSpacing: int.TryParse(lineSpacing, out var spacing) ? spacing : 1,
                     !bool.TryParse(poweredBy, out var on) || on,
-                    bool.TryParse(autoPrint, out var auto) && auto
+                    bool.TryParse(autoPrint, out var auto) && auto,
+                    bool.TryParse(forceColor, out var force) && force
                 );
             });
 
@@ -62,6 +64,7 @@ public class BannerGenerator : IIncrementalGenerator
             var plain = SymbolDisplay.FormatLiteral(rendered.Plain, quote: true);
             var colored = SymbolDisplay.FormatLiteral(rendered.Colored, quote: true);
             var poweredBy = SymbolDisplay.FormatPrimitive(opts.PoweredBy, quoteStrings: false, useHexadecimalNumbers: false);
+            var forceColor = SymbolDisplay.FormatPrimitive(opts.ForceColor, quoteStrings: false, useHexadecimalNumbers: false);
             var autoPrintCall = opts.AutoPrint
                 ? "global::Banner.BannerRuntime.PrintBanner();"
                 : string.Empty;
@@ -80,7 +83,7 @@ public class BannerGenerator : IIncrementalGenerator
                                                    [global::System.Runtime.CompilerServices.ModuleInitializer]
                                                    internal static void Init() 
                                                    {
-                                                       global::Banner.BannerRuntime.Register(Plain, Colored, {{poweredBy}});
+                                                       global::Banner.BannerRuntime.Register(Plain, Colored, {{poweredBy}}, {{forceColor}});
                                                        {{autoPrintCall}}
                                                    }
                                                }
