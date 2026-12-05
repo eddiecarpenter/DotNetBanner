@@ -13,6 +13,7 @@
         <CompilerVisibleProperty Include="BannerLineSpacing" />
         <CompilerVisibleProperty Include="BannerPoweredBy" />
         <CompilerVisibleProperty Include="BannerAutoPrint" />
+        <CompilerVisibleProperty Include="BannerForceColor" />
     </ItemGroup>
 
 </Project>

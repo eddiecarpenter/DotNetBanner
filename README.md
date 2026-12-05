@@ -28,7 +28,8 @@ A .NET port of the [Quarkus Banner extension](https://github.com/quarkiverse/qua
   the text inline with `{colour}` markers (`{red}My {bright-cyan}Service`), painted per character so kerning is preserved.
 - 🧱 **Multi-line banners** — split the text with `\n` and align each line `left`, `center` or `right`.
 - 🖥️ **Console-aware.** Colour is only emitted when the terminal supports it; redirected output and `NO_COLOR` get a
-  clean, plain banner.
+  clean, plain banner. `FORCE_COLOR` or `BannerForceColor` keep the colour where a pipe still renders it, such as a
+  Kubernetes pod log.
 - 🔤 **246 bundled fonts**, selectable by name and validated at build time.
 - 📦 **Nothing ships at runtime.** The fonts and the renderer live in the analyzer, not in your application.
 
@@ -66,7 +67,7 @@ Or in your `.csproj`:
 
 ```xml
 <ItemGroup>
-    <PackageReference Include="DotNetBanner" Version="1.0.3" />
+    <PackageReference Include="DotNetBanner" Version="1.0.4" />
 </ItemGroup>
 ```
 
@@ -162,8 +163,9 @@ Useful behind a `--quiet` flag, only in `Development`, after a configuration che
 
 ### Overriding the detection
 
-`Banner()` decides for itself whether to use colour, from `NO_COLOR`, output redirection and `TERM`. When you know
-better than that check does, there is an overload that takes the decisions instead:
+`Banner()` decides for itself whether to use colour (see [When colour is emitted](#when-colour-is-emitted)). When you
+know better than that check does, there is an overload that takes the decisions instead, and consults neither
+`NO_COLOR` nor `FORCE_COLOR`:
 
 ```csharp
 string Banner(bool useColor, bool poweredBy)
@@ -197,6 +199,7 @@ All values are fixed at build time.
 | `BannerLineSpacing`  | `int`    | `1`        | Blank rows between the lines of a multi-line banner.                                     |
 | `BannerPoweredBy`          | `bool`   | `true`     | Append a right-aligned `Powered by .NET <version>` tagline.                              |
 | `BannerAutoPrint`          | `bool`   | `false`    | Emit a module initializer that prints the banner before `Main`.                          |
+| `BannerForceColor`         | `bool`   | `false`    | Print the coloured banner even when output is redirected. `NO_COLOR` still wins. See [Forcing colour](#forcing-colour). |
 
 ## Colour
 
@@ -264,15 +267,45 @@ silently disappearing.
 
 ### When colour is emitted
 
-Both a coloured and a plain banner are produced at build time, and the runtime picks between them. Colour is used only
-when all of these hold:
+Both a coloured and a plain banner are produced at build time, and the runtime picks between them, checking in this
+order:
 
-- [`NO_COLOR`](https://no-color.org) is unset or empty
-- output is not redirected — `Console.IsOutputRedirected` is `false`
-- `TERM` is not `dumb`
+1. [`NO_COLOR`](https://no-color.org) set and not empty → **plain**. This always wins, so whoever runs the program can
+   turn colour off even when the build or the environment forces it.
+2. Colour forced, by `<BannerForceColor>true</BannerForceColor>` or by [`FORCE_COLOR`](https://force-color.org) →
+   **coloured**, even when output is redirected or `TERM` is `dumb`.
+3. Otherwise **coloured** only when output is not redirected (`Console.IsOutputRedirected` is `false`) and `TERM` is
+   not `dumb`; **plain** otherwise.
 
-So piping to a file, or into `grep`, or running under a CI log collector gives you the plain banner. Escape codes never
-reach a log file.
+So by default piping to a file, or into `grep`, or running under a CI log collector gives you the plain banner, and
+escape codes never reach a log file.
+
+The same order applies to all three ways of printing — `AddBanner()`, `BannerAutoPrint` and
+`PrintBanner()`/`Banner()` — and to `dotnet banner preview`.
+
+### Forcing colour
+
+Some pipes end somewhere that renders ANSI colour. In a container, stdout is a pipe to the container runtime, so the
+banner prints plain — yet `kubectl logs` shows colour fine. Two ways to keep the colour:
+
+**`FORCE_COLOR`, set where the program runs.** Set and not empty, it forces colour; `0` and `false` (any case) count as
+not set, as in Node.js. They do not turn colour off — use `NO_COLOR` for that. For example, in a Kubernetes container
+spec or a Helm chart:
+
+```yaml
+env:
+  - name: FORCE_COLOR
+    value: "1"
+```
+
+**`BannerForceColor`, set in the project.** Builds the forcing in, for an application you know always runs somewhere
+that renders colour:
+
+```xml
+<BannerForceColor>true</BannerForceColor>
+```
+
+Either way `NO_COLOR` still gives the plain banner.
 
 > **Windows:** ANSI escape sequences require virtual terminal processing to be enabled on the console handle. Windows
 > Terminal generally has it on; the legacy console host does not, and this package does not enable it for you.
@@ -364,6 +397,11 @@ standard. It carries **no third-party rendering dependency**, and it never reach
 compiler and only the resulting string is emitted.
 
 ## Changelog
+
+**1.0.4**: Colour can be forced when output is redirected, as in a Kubernetes pod, where stdout is a
+pipe but `kubectl logs` renders ANSI colour. Set the `FORCE_COLOR` environment variable, or
+`<BannerForceColor>true</BannerForceColor>` in the project. `NO_COLOR` still takes priority. This
+applies to `AddBanner()`, `BannerAutoPrint`, `PrintBanner()`/`Banner()` and `dotnet banner preview`.
 
 **1.0.3**: Hex colours set in `BannerText` or `BannerColor` work. A `#` (or `;`) in either was
 taken as a comment by the compiler on its way to the generator, so `{#ff8800}Dot` rendered as `{`

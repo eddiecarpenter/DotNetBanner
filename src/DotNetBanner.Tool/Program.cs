@@ -174,8 +174,21 @@ static int Fail(string message)
     return 1;
 }
 
-// Never emit escape codes into a pipe or a file.
+// The same decision the package makes at run time (BannerRuntime.ShouldUseColor): NO_COLOR wins, then
+// FORCE_COLOR (set, not empty, not 0 or false) forces colour, else never emit escape codes into a pipe or a file.
 static bool UseColour()
-    => string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR"))
-       && !Console.IsOutputRedirected
-       && !string.Equals(Environment.GetEnvironmentVariable("TERM"), "dumb", StringComparison.Ordinal);
+{
+    if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR")))
+    {
+        return false;
+    }
+
+    var force = Environment.GetEnvironmentVariable("FORCE_COLOR");
+    if (!string.IsNullOrEmpty(force) && force != "0" && !string.Equals(force, "false", StringComparison.OrdinalIgnoreCase))
+    {
+        return true;
+    }
+
+    return !Console.IsOutputRedirected
+           && !string.Equals(Environment.GetEnvironmentVariable("TERM"), "dumb", StringComparison.Ordinal);
+}
